@@ -18,6 +18,9 @@ export const card = (...children) => element("article", {class: "card stack"}, .
 export const row = (...children) => element("div", {class: "row"}, ...children);
 export const muted = value => element("p", {class: "muted"}, value);
 export const badge = value => element("span", {class: "badge"}, value);
+export function toneBadge(label, tone = "") {
+    return element("span", {class: `badge${tone ? ` badge-${tone}` : ""}`}, label);
+}
 
 export function columns(left, right, wide = false) {
     return element("div", {class: wide ? "columns wide" : "columns"}, left, right);

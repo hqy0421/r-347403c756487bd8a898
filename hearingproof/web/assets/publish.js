@@ -1,10 +1,41 @@
 import {
     accept, action, api, badge, choice, columns, details, element, field, idPath, input,
-    muted, notice, panel, query, required, row, span, stack, table, title,
+    muted, notice, panel, query, required, row, span, stack, table, title, toneBadge,
 } from "./ui.js";
 
 function anchor(item) {
     return `${item.from} – ${item.to} · ${item.channel}`;
+}
+
+function reconState(item) {
+    const recon = item.reconciliation;
+    if (!recon) return {label: item.status, tone: "", ready: item.status === "Available", reasons: []};
+    if (recon.status === "carried") {
+        return {label: `Carried · ${recon.effective?.speaker_label ?? recon.effective?.speaker ?? ""}`,
+            tone: "ok", ready: true, reasons: []};
+    }
+    if (recon.status === "confirmable") {
+        return {label: recon.status_label || "Unique part · confirm carry", tone: "warn",
+            ready: false, reasons: recon.reason_labels ?? []};
+    }
+    if (recon.status === "review" || recon.status === "pending_parts") {
+        return {label: "Needs quote check", tone: "warn", ready: false,
+            reasons: recon.reason_labels ?? []};
+    }
+    if (recon.status === "superseded") {
+        return {label: "Revision replaced", tone: "warn", ready: false,
+            reasons: recon.reason_labels ?? []};
+    }
+    if (recon.status === "disputed") {
+        return {label: item.status || "Open objection", tone: "warn", ready: false,
+            reasons: recon.reason_labels ?? []};
+    }
+    return {label: "Available", tone: "ok", ready: item.status === "Available", reasons: []};
+}
+
+function reconWarning(state) {
+    if (state.ready || !state.reasons.length) return null;
+    return element("p", {class: "recon-warn"}, state.reasons.join(" "));
 }
 
 function line(item, play) {
@@ -131,20 +162,35 @@ function createEdition(quotes, drafts, context) {
 
     function renderQuotes() {
         const terms = find.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-        const available = quotes.filter(item => (showUnavailable.checked || item.status === "Available") &&
-            terms.every(term => `${item.id} ${item.excerpt} ${item.speaker}`.toLocaleLowerCase().includes(term)));
+        const reconVisible = new Set(["confirmable", "review", "pending_parts", "carried"]);
+        const available = quotes.filter(item => {
+            const reconciliation = item.reconciliation?.status;
+            const visible = showUnavailable.checked || item.status === "Available" || reconVisible.has(reconciliation);
+            return visible && terms.every(term => `${item.id} ${item.excerpt} ${item.speaker}`.toLocaleLowerCase().includes(term));
+        });
         if (!available.length) choices.replaceChildren(muted("No matching quotes. Select excerpts from accepted transcript lines."));
         else choices.replaceChildren(...available.map(item => {
             const used = plan.some(section => section.ids.includes(item.id));
+            const state = reconState(item);
+            const carried = item.reconciliation?.status === "carried";
+            const headerSpeaker = carried ? item.reconciliation.effective?.speaker_label ?? item.speaker : item.speaker;
+            const headerSpan = carried && item.reconciliation.effective
+                ? span(item.reconciliation.effective) : span(item);
+            const playClip = carried && item.reconciliation.effective ? item.reconciliation.effective : item;
             return element("article", {class: "card stack"},
-                row(badge(item.status), element("strong", {}, item.speaker), muted(`${item.id} · ${span(item)}`)),
+                row(toneBadge(state.label, state.tone), element("strong", {}, headerSpeaker),
+                    muted(`${item.id} · ${headerSpan}`)),
                 element("p", {class: "quote"}, item.excerpt),
-                row(action("Listen", () => context.play(item)), action(used ? "In edition" : "Add to section", () => {
-                    plan[currentSection].ids.push(item.id);
-                    clearPreview();
-                    renderPlan();
-                    renderQuotes();
-                }, {disabled: used || item.status !== "Available"})));
+                reconWarning(state),
+                row(action("Listen", () => context.play(playClip),
+                        {title: carried ? "Play the confirmed sub-segment" : "Play the originally selected range"}),
+                    element("a", {href: "#checks", class: "inline-link"}, "Quote checks"),
+                    action(used ? "In edition" : "Add to section", () => {
+                        plan[currentSection].ids.push(item.id);
+                        clearPreview();
+                        renderPlan();
+                        renderQuotes();
+                    }, {disabled: used || !state.ready})));
         }));
     }
 
@@ -167,9 +213,16 @@ function createEdition(quotes, drafts, context) {
             });
             const entries = section.ids.map((id, position) => {
                 const item = quoteByID.get(id);
+                const state = item ? reconState(item) : null;
+                const carried = item?.reconciliation?.status === "carried";
                 return element("li", {class: "stack"}, muted(item ? `${item.speaker} · ${id}` : `Missing quote ${id}`),
                     element("p", {class: "quote"}, item?.excerpt ?? ""),
-                    item?.status !== "Available" ? badge(item?.status || "Missing quote") : null,
+                    item && !state.ready ? toneBadge(state.label, state.tone) : null,
+                    carried ? toneBadge(state.label, "ok") : null,
+                    item && !state.ready ? reconWarning(state) : null,
+                    item && !state.ready
+                        ? element("a", {href: "#checks", class: "inline-link"}, "Resolve in Quote checks →")
+                        : null,
                     row(
                         action("Earlier", () => reorder(section.ids, position, -1), {disabled: position === 0}),
                         action("Later", () => reorder(section.ids, position, 1), {disabled: position === section.ids.length - 1}),

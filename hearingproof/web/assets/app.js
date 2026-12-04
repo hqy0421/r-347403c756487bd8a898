@@ -2,6 +2,7 @@ import {action, api, element, notice, title} from "./ui.js";
 import {listenView, player} from "./listen.js";
 import {reviewView, objectionsView} from "./editor.js";
 import {editionsView} from "./publish.js";
+import {checksView} from "./checks.js";
 import {activityView, auditView, coverageView, notebookView} from "./reports.js";
 import {planningView} from "./planning.js";
 import {queueView} from "./queue.js";
@@ -19,6 +20,7 @@ const pages = new Map([
     ["playlists", ["Playlists", playlistView]],
     ["objections", ["Objections", objectionsView]],
     ["editions", ["Editions", editionsView]],
+    ["checks", ["Quote checks", checksView]],
     ["trail", ["Evidence search", auditView]],
     ["coverage", ["Coverage", coverageView]],
     ["worksheet", ["Worksheet", worksheetView]],

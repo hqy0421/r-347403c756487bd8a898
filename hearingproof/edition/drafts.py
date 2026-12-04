@@ -2,8 +2,8 @@
 
 from datetime import datetime, timezone
 
-from ..review.editorial import open_disputes, is_active
 from ..storage.ledger import RuleError, allocate, require, text_field
+from . import reconcile
 
 
 def timestamp():
@@ -20,15 +20,9 @@ def describe(state, item):
     issues = []
     for index, section in enumerate(item["sections"], 1):
         for identifier in section["quote_ids"]:
-            row = state["quotes"].get(identifier)
-            if row is None:
-                issues.append({"section": index, "quote_id": identifier, "reason": "Missing quote"})
-                continue
-            revision = state["revisions"][row["revision_id"]]
-            if not is_active(state, revision):
-                issues.append({"section": index, "quote_id": identifier, "reason": "Superseded revision"})
-            elif open_disputes(state, row["revision_id"]):
-                issues.append({"section": index, "quote_id": identifier, "reason": "Open objection"})
+            reason = reconcile.draft_issue(state, identifier)
+            if reason:
+                issues.append({"section": index, "quote_id": identifier, "reason": reason})
     return {**item, "issues": issues}
 
 

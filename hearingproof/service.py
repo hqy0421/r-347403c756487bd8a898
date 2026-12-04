@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .audio import playlists, recognition
-from .edition import drafts, publication
+from .edition import drafts, publication, reconcile
 from .review import assignments, dispute, editorial, terminology, worksheet
 from .storage.ledger import Ledger, RuleError, require
 from .audio.recording import Recording
@@ -26,7 +26,7 @@ class Hearing:
             "hearing_id": "northbank-path", "recording_sha256": self.recording.digest,
             "speakers": {"chair": "Chair", "witness": "Access witness", "resident": "North Bank resident"},
             "serial": 0, "run": None, "observations": {}, "revisions": {}, "successors": {},
-            "disputes": {}, "quotes": {}, "editions": {},
+            "disputes": {}, "quotes": {}, "quote_carries": {}, "editions": {},
         }
         self.ledger = Ledger(database, initial)
         _, state = self.ledger.read()
@@ -108,6 +108,8 @@ class Hearing:
                     return 200, assignments.store(state, body, ident), None
                 if key == "glossary":
                     return 200, terminology.store_term(state, body, ident), None
+                if key == "quote-reconciliations":
+                    return 201, reconcile.check_all(state, body, revision), None
             if parts == ["recognize"]:
                 result = recognition.recognize(state, self.recording, self.adapter)
                 return 200, result, None
@@ -120,6 +122,10 @@ class Hearing:
                 return 200, dispute.resolve(state, self.recording, parts[1], body), None
             if parts == ["quotes"]:
                 return 201, publication.quote(state, body), None
+            if len(parts) == 3 and parts[0] == "quotes" and parts[2] in ("check", "confirm"):
+                if parts[2] == "check":
+                    return 201, reconcile.record_check(state, parts[1], body, revision), None
+                return 201, reconcile.confirm_carry(state, parts[1], body, revision), None
             if parts == ["editions"]:
                 return 201, publication.publish(state, revision, body), None
             raise RuleError("Unknown endpoint", 404)

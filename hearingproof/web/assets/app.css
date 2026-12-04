@@ -206,6 +206,65 @@ h3 {
     font-size: .78rem;
     padding: 3px 8px;
 }
+.badge.badge-ok {
+    background: #dff0e6;
+    color: #1d5c43;
+}
+.badge.badge-warn {
+    background: #fbe7e0;
+    color: var(--danger);
+}
+.badge.badge-info {
+    background: #e7eef6;
+    color: #2b4a6b;
+}
+.recon-warn,
+.recon-reasons p {
+    color: var(--danger);
+    font-size: .88rem;
+}
+.recon-reasons {
+    display: grid;
+    gap: 4px;
+}
+.recon-card.recon-review,
+.recon-card.recon-confirmable,
+.recon-card.recon-pending_parts {
+    border-color: #d9a79c;
+}
+.recon-card.recon-carried {
+    border-color: #9cc7b4;
+}
+.recon-candidate.unique {
+    border-left: 3px solid var(--primary);
+    background: var(--highlight);
+}
+.carry-banner {
+    background: #f1f7f3;
+    display: grid;
+    gap: 6px;
+}
+.timeline-card summary {
+    cursor: pointer;
+    font-weight: 650;
+}
+.timeline {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+}
+.timeline .event {
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+    display: grid;
+    gap: 4px;
+}
+.event-reason {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
 .table-wrap {
     overflow: auto;
 }

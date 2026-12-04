@@ -3,7 +3,7 @@
 from urllib.parse import parse_qs
 
 from ..audio import playlists, preview
-from ..edition import catalog, drafts
+from ..edition import catalog, drafts, reconcile
 from ..review import assignments, audit, coverage, terminology, throughput
 from ..storage import agenda, notebook
 from ..storage.ledger import RuleError
@@ -52,6 +52,8 @@ def editorial_view(parts, state, recording, query):
         return {"drafts": drafts.drafts(state)}
     if parts == ["tools", "quotes"]:
         return {"quotes": catalog.quotes(state)}
+    if parts == ["tools", "quote-reconciliations"]:
+        return reconcile.list_view(state, options)
     if parts == ["tools", "editions"]:
         return {"editions": [catalog.edition_stats(row) for row in state["editions"].values()]}
     if parts == ["tools", "edition-comparison"]:
